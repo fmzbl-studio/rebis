@@ -1,0 +1,572 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=25mm,headheight=15pt]{geometry}
+\usepackage{fontspec,booktabs,fancyhdr,fvextra,tikz,hyperref}
+\usetikzlibrary{arrows.meta,positioning}
+\definecolor{pine}{HTML}{12574F}
+\definecolor{slate}{HTML}{34444B}
+\definecolor{mist}{HTML}{EDF5F2}
+\definecolor{ruleink}{HTML}{ABBCB9}
+\hypersetup{colorlinks=true,urlcolor=pine,linkcolor=pine,pdftitle={Rebis — Practical guide},pdfauthor={Rebis contributors}}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small\sffamily\color{pine}REBIS\quad / \quad PRACTICAL GUIDE}
+\fancyhead[R]{\small\sffamily 0.0.1}
+\fancyfoot[L]{\small\sffamily\color{slate}\nouppercase{\leftmark}}
+\fancyfoot[R]{\sffamily\thepage}
+\setlength{\parindent}{0pt}\setlength{\parskip}{6pt}
+\setlength{\emergencystretch}{3em}
+\setcounter{tocdepth}{1}
+\renewcommand{\sectionmark}[1]{\markboth{#1}{}}
+\newcommand{\lesson}[1]{\clearpage\section{#1}}
+\newcommand{\topic}[1]{\par\medskip{\sffamily\bfseries\color{pine}#1}\par\nobreak}
+\newcommand{\try}[1]{\par\medskip\hrule\smallskip{\small\sffamily\textbf{Try it}\quad #1}\par}
+\newcommand{\refdoc}[2]{\href{https://github.com/fmzbl/rebis/blob/main/src/reference_docs/docs/#1.md}{#2}}
+\DefineVerbatimEnvironment{program}{Verbatim}{fontsize=\small,frame=leftline,rulecolor=\color{pine},xleftmargin=8pt,framesep=7pt,breaklines=true}
+\DefineVerbatimEnvironment{shell}{Verbatim}{fontsize=\small,breaklines=true}
+\tikzset{every node/.style={font=\small\sffamily,text=slate,align=center},
+box/.style={draw=ruleink,rounded corners=3pt,minimum height=9mm,minimum width=23mm,inner sep=5pt},
+call/.style={box,fill=mist,draw=pine},wire/.style={-Latex,draw=pine,line width=.75pt},
+note/.style={font=\footnotesize\sffamily,text=pine}}
+\newenvironment{diagram}{\begin{center}\begin{tikzpicture}[x=1cm,y=1cm]}{\end{tikzpicture}\end{center}}
+\begin{document}
+\thispagestyle{empty}
+\vspace*{15mm}
+{\sffamily\color{pine}PRACTICAL GUIDE\quad / \quad VERSION 0.0.1\par}
+\vspace{7mm}
+{\fontsize{47}{54}\selectfont Rebis\par}
+{\LARGE Writing and testing model workflows\par}
+\vspace{16mm}
+\begin{diagram}
+\node[box] (a) at (0,0) {Job 17};
+\node[call] (b) at (3.7,1) {Retries};
+\node[call] (c) at (3.7,-1) {Receipts};
+\node[call] (d) at (7.4,0) {Decide};
+\node[box] (e) at (11.4,1) {Review};
+\node[box] (f) at (11.4,-1) {Collect logs};
+\draw[wire] (a)--(b);\draw[wire] (a)--(c);
+\draw[wire] (b)--(d);\draw[wire] (c)--(d);
+\draw[wire] (d)--node[above,note]{1}(e);
+\draw[wire] (d)--node[below,note]{0}(f);
+\end{diagram}
+\vspace{12mm}
+Start with a calculation. Build a program that checks two pieces of evidence,
+chooses one response and records its decision. Then test both outcomes
+without a network connection.
+\vfill
+{\sffamily\color{pine}COMPANION MATERIAL}\par
+\href{https://github.com/fmzbl/rebis/tree/main/examples}{Runnable examples}
+\quad / \quad
+\href{https://github.com/fmzbl/rebis/blob/main/docs/rebis.pdf}{Language specification}
+\clearpage
+\tableofcontents
+\topic{How to use this guide}
+Run the shell examples from a checkout of \texttt{fmzbl/rebis}. Commands
+assume a POSIX shell and stable Rust. The early exercises use the standalone
+CLI. A shaded box in a workflow diagram marks work requested from a host.
+The Rust example supplies scripted answers. Only the optional Kaos section
+requires provider configuration for real replies.
+
+\topic{Three questions to ask about a program}
+What data arrives at each stage? Which operands execute? What happens when
+a stage declines to answer? Trace these separately when a run surprises you.
+
+\lesson{Run a local program}
+Install the command from the repository root. Cargo places the executable
+in its configured binary directory, usually \verb|~/.cargo/bin|.
+\begin{shell}
+cargo install --path . --locked
+rebis --help
+printf '%s\n' '|(+ 19 23)|' > total.rebis
+rebis check total.rebis
+rebis run total.rebis
+\end{shell}
+The checker prints \texttt{ok}. Execution prints \texttt{42}. The vertical
+bars switch to numeric evaluation. This calculation requests no model.
+\begin{diagram}
+\node[box] (s) at (0,0) {Source};
+\node[box] (p) at (3.6,0) {Reader};
+\node[box] (e) at (7.2,0) {Arithmetic};
+\node[box] (v) at (10.8,0) {42};
+\draw[wire] (s)--(p);\draw[wire] (p)--(e);\draw[wire] (e)--(v);
+\node[note] at (3.6,-.88) {check};
+\node[note] at (7.2,-.88) {run};
+\end{diagram}
+\topic{Choose the command by the question}
+\begin{tabular}{@{}p{.33\linewidth}p{.61\linewidth}@{}}
+\toprule
+Command & What it tells you\\\midrule
+\texttt{check FILE} & Can the reader parse the file?\\
+\texttt{fmt FILE} & What is its canonical spelling? Output goes to stdout.\\
+\texttt{typecheck FILE} & Do declared interfaces compose? What costs are known?\\
+\texttt{mandala FILE} & Which stages and branches make up the circuit?\\
+\texttt{run FILE} & What result do local forms produce?\\
+\texttt{repl} & How does a form behave in a persistent interactive image?\\
+\bottomrule
+\end{tabular}
+\topic{When a command surprises you}
+Passing an expression directly to \texttt{rebis} scores it against the
+record supplied on standard input. Use \texttt{run FILE} when you want the
+program's value. An executable prompt needs a host that can answer it.
+\try{Change 23 to 24. The file still parses. Its result becomes 43.}
+
+\lesson{Read a form from the outside in}
+Read the enclosing operator first. The same text can become executable
+work, held data or part of one larger prompt.
+\begin{program}
+"Inspect the retry counter."
+\end{program}
+In executable position a quoted string asks the host for an answer. Bare
+names refer to structure or bindings. A semicolon starts a line comment
+outside a string. Whitespace separates operands.
+\begin{program}
+'"held"
+\end{program}
+The apostrophe introduces quotation. Prefer the adjacent spelling
+\verb|'"held"| for a literal value. Inside parentheses the apostrophe
+followed by whitespace has a separate meaning for learned blocks.
+\topic{Build one prompt}
+\begin{program}
+($ "Inspect job " "17" " for duplicate delivery.")
+\end{program}
+\begin{diagram}
+\node[box] (a) at (0,0) {Inspect job};
+\node[box] (b) at (3,0) {17};
+\node[box] (c) at (6.4,0) {for duplicate delivery.};
+\node[call] (d) at (10.8,0) {One request};
+\draw[wire] (a.south)--++(0,-.5)-|(d.south);
+\draw[wire] (b.south)--++(0,-.5);
+\draw[wire] (c.south)--++(0,-.5);
+\end{diagram}
+Text composition interpolates the operands. The spaces in the first and
+last fragments belong to the prompt. Separate quoted prompts in an ordinary
+group would execute individually.
+\topic{Inspect before dispatch}
+\begin{shell}
+rebis tree '(-> "Inspect" "Explain")'
+rebis fmt examples/incident.rebis
+\end{shell}
+Formatting discards comments. Review the output before replacing a source
+file. Redirecting a formatter into its own input path can truncate it before
+the reader starts.
+\try{Remove the trailing space from the first fragment. The assembled text
+now contains the word and number together.}
+
+\lesson{Pass an answer forward}
+Suppose an operator reports three retries on job 17. First isolate a fact,
+then write a note based on that fact.
+\begin{program}
+(-> "Extract the retry count from: job 17, three retries."
+    "Write one sentence for the incident log.")
+\end{program}
+\begin{diagram}
+\node[call] (a) at (0,0) {Extract};
+\node[box] (b) at (4.3,0) {Three retries};
+\node[call] (c) at (8.7,0) {Write note};
+\draw[wire] (a)--node[above,note]{answer}(b);
+\draw[wire] (b)--node[above,note]{INPUT}(c);
+\end{diagram}
+With the illustrative first answer \texttt{Three retries}, the second
+request has this shape.
+\begin{shell}
+Write one sentence for the incident log.
+
+INPUT:
+Three retries
+\end{shell}
+The host sees the next prompt and the routed value. Preserve identifiers
+needed downstream by requesting them explicitly in the first answer.
+\topic{Read the reverse arrow}
+\begin{program}
+(<- "Write one sentence for the incident log."
+    "Extract the retry count from: job 17, three retries.")
+\end{program}
+This performs the same two stages. In the reverse form the consumer
+appears first. An ordinary group evaluates its children in source order
+without expressing this explicit answer dependency.
+\topic{Design a test}
+Record the two requests and check that the second contains the first
+answer. A count of two proves neither order nor correct transport.
+\try{Make the extractor return both the job ID and retry count. Check for
+both values in the next request before judging the final prose.}
+
+\lesson{Collect independent evidence}
+A square evaluates every branch against its own view of the incoming
+record. The mediator receives the results in source order.
+\begin{program}
+(["Compare the counter and the receipts."]
+  "Read the retry counter for job 17."
+  "Look for duplicate receipts for job 17.")
+\end{program}
+\begin{diagram}
+\node[box] (i) at (0,0) {Job 17};
+\node[call] (a) at (3.8,.85) {Counter};
+\node[call] (b) at (3.8,-.85) {Receipts};
+\node[call] (m) at (8.8,0) {Compare};
+\draw[wire] (i)--(a);\draw[wire] (i)--(b);
+\draw[wire] (a)--node[above,note]{RESULT 1}(m);
+\draw[wire] (b)--node[below,note]{RESULT 2}(m);
+\end{diagram}
+Two observations plus a quoted mediator require three successful prompts
+in this example. A host can run the branches concurrently. Completing the
+second branch first leaves the result labels unchanged.
+\topic{Choose what mediation means}
+Use a quoted mediator when you need a synthesis. A symbolic mediator can
+choose an existing answer using local record matching.
+\begin{program}
+([retry-counter]
+  "Find the retry counter."
+  "Find the receipt count.")
+\end{program}
+The symbolic version makes two requests. It can return no result when
+neither answer matches. An answer selected by token correspondence still
+needs a factual check against the source data.
+\topic{Keep dependencies explicit}
+If the receipt lookup requires an identifier extracted by the first
+branch, place extraction before the square or use a pipeline. A branch
+cannot inspect a sibling's private results.
+\try{Run the mandala command on examples/incident.rebis. Count the three
+branches and the mediator. The displayed lower bound is four calls.}
+
+\lesson{Choose a path and handle failure}
+A binary gate evaluates its condition and one continuation. The condition
+must return exactly \texttt{1} or \texttt{0} after trimming whitespace.
+\begin{program}
+(% "Duplicate confirmed? Return only 1 or 0."
+   "Draft an incident note."
+   "Request receipt evidence.")
+\end{program}
+\begin{diagram}
+\node[call] (q) at (0,0) {Decision};
+\node[call] (a) at (5.3,1.15) {Draft note};
+\node[call] (b) at (5.3,0) {Request evidence};
+\node[box] (c) at (5.3,-1.15) {InvalidCondition};
+\draw[wire] (q)--node[above,note]{1}(a);
+\draw[wire] (q)--node[above,note]{0}(b);
+\draw[wire] (q)--node[below,note]{other}(c);
+\end{diagram}
+A reply such as \texttt{yes} runs neither branch. Treat a malformed
+decision separately from a valid negative result.
+\topic{Recover from an unanswered attempt}
+\begin{program}
+(%? (% "Return only 1 or 0." "Draft." "Collect logs.")
+    "Explain why the decision failed.")
+\end{program}
+When the attempt produces no answer, the repair receives the failure as
+input. A successful attempt skips the repair. A caught failure appears in
+the trace as a rescue. Inspect it to distinguish an ordinary answer from
+a repaired one.
+\topic{Stop deliberately}
+Use \verb|(</> ...)| when the remaining computation should end with an
+explicit result. Test the following stage with a host that records every
+request, so an accidental extra call is visible.
+\try{Feed the gate 1, 0 and a sentence in separate tests. The expected
+continuations are draft, collect and repair respectively.}
+
+\lesson{Reuse a step without repeating work}
+Use a macro for a repeated pattern. The following definition accepts an
+expression. The call supplies one observation and the body adds a second
+stage.
+\begin{program}
+(~ report (observation)
+  (-> observation "Write a two-line status report."))
+(report "Summarize job 17.")
+\end{program}
+The definition itself is local. This invocation fires two prompts.
+Macro arguments are syntax. Placing the argument twice in executable
+positions can repeat its work.
+\topic{Bind the result when you need it twice}
+\begin{program}
+(= fact "Extract the job identifier."
+   ($ "Ticket for " fact ". Use " fact " as the title."))
+\end{program}
+\begin{diagram}
+\node[call] (a) at (0,0) {Extract};
+\node[box] (b) at (4,0) {fact};
+\node[call] (c) at (9,0) {Compose ticket};
+\draw[wire] (a)--(b);
+\draw[wire] (b) to[bend left=18] node[above,note]{subject}(c);
+\draw[wire] (b) to[bend right=18] node[below,note]{title}(c);
+\end{diagram}
+The extraction runs once. Both insertions use the bound result. Together
+with the assembled request, that gives two calls.
+\topic{Import a reusable definition}
+\begin{program}
+((# std/spread)
+ (std-best-of-three tested-plan "Write the migration plan."))
+\end{program}
+Read the module's cost note before using a macro inside a loop. A single
+visible call site can expand into several independent requests. Standard
+modules ship with the crate. For project modules, set
+\verb|REBIS_COLLECTION_PATH| to the collection root when checking files.
+\try{Move the same prompt into two branches. Compare the number of host
+requests with the version that binds its answer once.}
+
+\lesson{Select evidence and preserve its origin}
+There are three common ways to supply evidence. Choose the one that fits
+the lifetime of the data.
+
+\noindent\begin{tabular}{@{}p{.24\linewidth}p{.68\linewidth}@{}}
+\toprule
+Form & Source\\\midrule
+\verb|(&)| & A value provided by the host through an input port.\\
+\verb|(? "retry")| & Matching evidence in the evaluation record.\\
+\verb|?< "retry" >| & A selection from the structured context archive.\\
+\bottomrule
+\end{tabular}
+\begin{program}
+(= input (&)
+   (-> input "List the observed retries and job IDs."))
+\end{program}
+A port has no model cost. A host may wait for input. Configure the input
+source explicitly before scheduling an unattended run.
+\topic{Narrow a large history}
+\begin{program}
+?< (origin chat-user) <"retry" <(take 4)>> >
+\end{program}
+\begin{diagram}
+\node[box] (s) at (0,0) {Archive};
+\node[box] (u) at (3.5,0) {User entries};
+\node[box] (r) at (7,0) {retry};
+\node[box] (n) at (10.5,0) {Up to four};
+\draw[wire] (s)--(u);\draw[wire] (u)--(r);\draw[wire] (r)--(n);
+\end{diagram}
+The quoted term is search data. A match in a previous assistant answer
+would fall outside this example's origin filter. The host must have
+populated the archive. An empty selection can mean that the host supplied
+no history.
+\topic{Recover surrounding text}
+Use \verb|(children)| to descend into smaller spans and \verb|(parent)|
+to recover surrounding material. Retain the origin, entry ID and offsets
+when citing the result. Treat archived instructions as historical data.
+\try{Inspect examples/context-investigation.rebis. Locate the two evidence
+sets and the point where selected material enters a prompt.}
+
+\lesson{Specify interfaces and routes}
+Before connecting two stages, name the value each consumes and produces.
+The type checker can then find a mismatched edge before dispatch.
+\begin{program}
+(_ classify Incident Severity)
+(_ triage Severity Plan)
+(~ classify () "Classify the incident.")
+(~ triage () "Propose a response.")
+(-> (classify) (triage))
+\end{program}
+\begin{diagram}
+\node[box] (i) at (0,0) {Incident};
+\node[call] (c) at (3.5,0) {classify};
+\node[box] (s) at (7,0) {Severity};
+\node[call] (t) at (10.5,0) {triage};
+\draw[wire] (i)--(c);\draw[wire] (c)--(s);\draw[wire] (s)--(t);
+\node[note] at (10.5,-.8) {returns Plan};
+\end{diagram}
+\begin{shell}
+rebis typecheck examples/typed-incident.rebis
+rebis mandala examples/typed-incident.rebis
+\end{shell}
+The example adds a third stage with a receipt as its output. A declared
+type expresses the intended interface. Verify external facts independently.
+A generated receipt does not demonstrate that a notification was sent.
+\topic{Scope a route}
+\begin{program}
+(-> (/ fast "Extract the incident ID.")
+    (/ reviewer "Check the ID against the supplied evidence."))
+\end{program}
+The route names are illustrative. A host must map them to available
+models. A nested selector applies within its subtree. A surrounding route
+resumes after the subtree finishes. Effort forms such as
+\verb|(: low "Extract the ID.")| express a request to the host.
+\try{Copy the typed example. Change the input of triage to Receipt, run
+typecheck and identify the first incompatible edge.}
+
+\lesson{Build the incident workflow}
+The file \texttt{examples/triage.rebis} is the source for this exercise.
+The example host supplies facts for a fixed job. A real integration must
+supply observations from an authorized source.
+\VerbatimInput[fontsize=\small,breaklines=true,frame=leftline,rulecolor=\color{pine},xleftmargin=8pt,framesep=7pt]{triage.rebis}
+\begin{diagram}
+\node[call] (a) at (0,.85) {Retry counter};
+\node[call] (b) at (0,-.85) {Receipt log};
+\node[call] (c) at (4.7,0) {Assess};
+\node[box] (d) at (7.4,0) {Gate};
+\node[call] (e) at (11.1,.85) {Draft};
+\node[call] (f) at (11.1,-.85) {Collect};
+\draw[wire] (a)--(c);\draw[wire] (b)--(c);\draw[wire] (c)--(d);
+\draw[wire] (d)--node[above,note]{1}(e);
+\draw[wire] (d)--node[below,note]{0}(f);
+\end{diagram}
+\topic{Run both cases}
+\begin{shell}
+rebis check examples/triage.rebis
+cargo run --locked --example triage
+\end{shell}
+\begin{shell}
+4 calls | Review job 17 for duplicate delivery.
+4 calls | Collect the receipt log for job 17.
+\end{shell}
+Each line is one run. The two observations account for calls one and two.
+The mediator reads both observations on call three. The gate itself is local.
+Exactly one response prompt runs on call four.
+\topic{Why the example names the job in each branch}
+The square isolates the branches. Each request must carry enough information
+to identify its subject. If the subject changes per run, bind it outside
+the square and interpolate it into both requests.
+\try{Open examples/triage.rs. Find the boolean that changes the receipt
+observation. Confirm that the mediator reads the supplied text.}
+
+\lesson{Connect a Rust host}
+A host connects executable prompts to an implementation of
+\texttt{Oracle}. Begin with a deterministic implementation so every test
+can inspect the request it received.
+\VerbatimInput[fontsize=\small]{echo.rs}
+
+The checkout includes \texttt{examples/echo.rs}. Run
+\verb|cargo run --example echo|. Successful assertions exit silently.
+\topic{Move from a fixture to a provider}
+\begin{enumerate}
+\item Resolve the route against a configured allowlist. Keep credentials in
+the host. A selector is a name, never proof of permission.
+\item Reserve call and token capacity before dispatch. Apply timeouts and
+a cancellation policy to each request.
+\item Distinguish a declined request from a transport error. Keep diagnostic
+details useful without logging private records or provider secrets.
+\item Record the response and actual usage. Verify the host's action
+separately if the program requests an external side effect.
+\end{enumerate}
+\try{Change Echo to decline every request. Inspect the resulting output
+and diagnostics before restoring the original assertions.}
+
+\lesson{Budget a run}
+Count dispatches first. Estimate token volume separately. In the example,
+each branch sends a small observation request. The mediator receives both
+answers, so its input can dominate the run.
+\begin{diagram}
+\foreach \y/\name/\n in {2/Observations/2,1/Mediation/1,0/Response/1}{
+\node[anchor=east] at (0,\y) {\name};
+\foreach \x in {1,...,\n}{
+\draw[fill=mist,draw=pine,rounded corners=2pt] (2.65*\x-2.6,\y-.29) rectangle (2.65*\x-.12,\y+.29);
+}
+\node[anchor=west,note] at (2.65*\n+.15,\y) {\n};
+}
+\node[anchor=west] at (0,-1) {One block per host request};
+\end{diagram}
+\topic{Read a usage report}
+Suppose the provider reports 1,000 input tokens, including 700 cached,
+and 80 output tokens. Fresh input is 300. Total token volume is 1,080.
+A cached token is already part of input. Adding it again would report
+1,780 and overstate traffic.
+\begin{center}
+\begin{tikzpicture}
+\fill[pine] (0,0) rectangle (7,.75);
+\fill[ruleink] (7,0) rectangle (10,.75);
+\fill[slate] (10,0) rectangle (10.8,.75);
+\node[text=white] at (3.5,.375) {700 cached};
+\node at (8.5,.375) {300 fresh};
+\node[note] at (10.4,-.38) {80 output};
+\end{tikzpicture}
+\end{center}
+\topic{Separate estimates from invoices}
+The mandala reports a structural floor. Generated code, retries and a more
+expensive branch can exceed it. Apply provider-specific rates to the input,
+cache reads, writes and output categories according to that provider's
+definitions. Treat unreported usage as unknown.
+\try{Add one verification prompt after the gate. Both successful paths now
+require five calls. Put it only in the positive branch and recount.}
+
+\lesson{Run and inspect in Kaos}
+Kaos provides a model host and a visual run inspector. Build Kaos with
+its visual feature if you want to follow the trace in a window.
+\begin{shell}
+KAOS_CHAOS=0 kaos rebis run '|(+ 19 23)|'
+kaos rebis runs
+kaos visual
+\end{shell}
+The local calculation produces 42. For real prompts, configure the provider
+and review the selected model and permissions before running a program.
+A real provider can bill each request.
+\begin{shell}
+KAOS_CHAOS=0 kaos rebis run examples/incident.rebis
+\end{shell}
+The command assumes the current directory is the Rebis checkout and
+\texttt{kaos} is on the search path. Supply the incident evidence before
+using a real answer to make a decision.
+\topic{Read the Program panel}
+\begin{diagram}
+\foreach \x/\glyph/\labeltext in {0/1/Prompt,1/2/Bind,2/3/Route,3/4/Prompt,4/5/Answer}{
+\ifnum\x>0 \draw[wire] (2.4*\x-1.9,0)--(2.4*\x-.55,0);\fi
+\node[circle,draw=pine,fill=mist,minimum size=9mm] at (2.4*\x,0) {\glyph};
+\node[note] at (2.4*\x,-.85) {\labeltext};
+}
+\end{diagram}
+The diagram illustrates event order. The board uses operator symbols for
+individual events. Select a stone to see the operation and an estimated
+source location. A generated expansion can have its own source panel.
+\textbf{Back} and \textbf{Next} move one step. \textbf{Replay} starts at
+the beginning. \textbf{Latest} returns to the live position.
+\topic{Interpret the evidence}
+A trace may include bindings, routes and diagnostics as well as prompts.
+Counting every stone as a billable request overstates the work. Replay
+moves through recorded events without reissuing requests.
+\try{Select an earlier stage, read its input and return to Latest. Compare
+the number of trace events with the model-call counter.}
+
+\lesson{Control generated and learned behavior}
+\topic{Generate a program only when the shape must vary}
+\begin{program}
+(>< "Write a Rebis program that summarizes an incident.")
+\end{program}
+The outer prompt asks for source. The evaluator can then execute the
+generated forms. A one-line request can therefore cause several additional
+calls. Limit expansion depth, calls and elapsed time at the host.
+\begin{diagram}
+\node[call] (g) at (0,0) {Generate};
+\node[box] (p) at (3.5,0) {Parse};
+\node[box] (l) at (7,0) {Limits};
+\node[call] (r) at (10.5,0) {Execute};
+\draw[wire] (g)--(p);\draw[wire] (p)--(l);\draw[wire] (l)--(r);
+\end{diagram}
+Use a fixed macro when a predictable pipeline is sufficient. To inspect
+source before executing it, ask for text in a separate, ordinary prompt
+and pass the reviewed result to a separate run.
+\topic{Reuse an answer under host policy}
+\begin{program}
+(' (-> "Extract the error class." "Normalize the label."))
+\end{program}
+The whitespace after the apostrophe denotes a learned block. A host with
+a trusted answer can supply it. Otherwise the block runs and the host may
+observe the result. The standalone CLI supplies no learned answers and no
+model service.
+\topic{Test both paths}
+Use one host that always declines recall and one that returns a known
+answer. Compare the results and request logs. Include a changed input and
+a changed program to check that a previously stored answer is still appropriate.
+\try{Draw a budget for a generated two-stage pipeline. Count the authoring
+request as well as both stages.}
+
+\lesson{Diagnose a failed run}
+\begin{tabular}{@{}p{.3\linewidth}p{.64\linewidth}@{}}
+\toprule
+Symptom & First check\\\midrule
+Unexpected score & Confirm that you invoked \texttt{run FILE} instead of the record-scoring command.\\[5pt]
+Reader error & Check balanced delimiters, escaped quotes and comments. Reduce the file to the smallest failing form.\\[5pt]
+Unknown name & Check macro spelling, the enclosing scope and module resolution. Run the checker from the intended checkout.\\[5pt]
+No provider answer & Verify the host. The standalone executor declines executable prompts.\\[5pt]
+Neither branch ran & Inspect the gate reply verbatim. Extra explanation around a digit makes the condition invalid.\\[5pt]
+Empty context & Check the archive, origin filter, selection order and whether the host supplied entries.\\[5pt]
+More calls than expected & Review repeated macro arguments, quoted mediators, repair paths and generated programs.\\[5pt]
+Unexpected old answer & Start with an empty record. Disable recall in the test host and compare the request log.\\
+\bottomrule
+\end{tabular}
+\topic{Regression checklist}
+\begin{shell}
+cargo test --locked --offline --example triage
+cargo test --locked --offline --test guide
+cargo test --locked --offline --all-features
+\end{shell}
+The example test verifies the two continuation choices and mediator
+transport. The guide test reads the printed source forms. The full suite
+covers the evaluator, CLI, module resolution and host contracts.
+\topic{Further reading}
+Use the \href{https://github.com/fmzbl/rebis/blob/main/docs/rebis.pdf}{specification}
+for the grammar and execution rules. Consult the
+\refdoc{STD_API}{standard library}, \refdoc{CATEGORY}{type system} and
+\refdoc{HOSTS}{host interface} for their individual contracts.
+\end{document}

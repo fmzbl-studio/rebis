@@ -1,0 +1,81 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy,rustfmt
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Lint
+        run: cargo clippy --all-targets --all-features -- -D warnings
+      - name: Test
+        run: cargo test --all-features --locked
+      # Section 19: the printed documentation is a surface. Its relative links,
+      # anchors and documented commands are checked on every push; the guide's
+      # printed programs execute as printed in the step below.
+      - name: Documentation links, anchors and commands
+        run: python3 scripts/doc_check.py all
+      # Section 19: the guide prints programs a reader copies, and it is
+      # rendered to PDF, so the printed forms are executed exactly as printed
+      # (tests/guide.rs) and the PDFs are rebuilt and checked for overfull text.
+      - name: Guide examples execute as printed
+        run: cargo test --locked --test guide
+      - uses: wtfjoke/setup-tectonic@v4
+      - name: Guide PDF renders without overfull text
+        # docs/build.py stages the \VerbatimInput files (triage.rebis, echo.rs)
+        # from examples/, then renders both PDFs. tectonic on guide.tex alone
+        # fails with "No verbatim file triage.rebis".
+        run: |
+          # tectonic writes no .log unless --keep-logs, and docs/build.py renders
+          # inside a TemporaryDirectory copying back only the *.pdf, so a
+          # docs/guide.log is never produced. TeX reports Overfull/Underfull
+          # \hbox diagnostics on stderr (stdout carries only tectonic note:
+          # lines), so capture both streams and fail on a real overfull.
+          set +e
+          out=$(python3 docs/build.py 2>&1); rc=$?
+          printf '%s\n' "$out"
+          if [ "$rc" -ne 0 ]; then
+            echo "docs/build.py failed (rc=$rc)"
+            exit 1
+          fi
+          if printf '%s\n' "$out" | grep -q 'Overfull \\hbox'; then
+            echo "overfull boxes in the guide:"
+            printf '%s\n' "$out" | grep -n 'Overfull'
+            exit 1
+          fi
+      # The embedded reference travels with the crate; this digest audit keeps
+      # src/reference_docs a pinned snapshot of the reference documentation.
+      - name: Embedded reference digests
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, pathlib, sys
+          base = pathlib.Path("src/reference_docs")
+          manifest = json.loads((base / "manifest.json").read_text())
+          bad = []
+          for name, meta in sorted(manifest["files"].items()):
+              path = base / name
+              if not path.exists():
+                  bad.append(f"missing: {name}")
+                  continue
+              if hashlib.sha256(path.read_bytes()).hexdigest() != meta["sha256"]:
+                  bad.append(f"drift: {name} (source {meta['source']})")
+          for line in bad:
+              print(line)
+          print(f"{len(manifest['files'])} embedded documents checked, {len(bad)} bad")
+          sys.exit(1 if bad else 0)
+          PY
+      - name: Documentation
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: cargo doc --no-deps --all-features

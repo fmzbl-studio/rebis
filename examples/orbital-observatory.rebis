@@ -1,0 +1,466 @@
+(
+  (# std/assurance)
+  (# std/canon)
+  (# std/committee)
+  (# std/debate)
+  (# std/dialectic)
+  (# std/evolve)
+  (# std/flow)
+  (# std/gate)
+  (# std/loops)
+  (# std/map)
+  (# std/reflexion)
+  (# std/search)
+  (# std/shape)
+  (# std/spread)
+  (# std/tournament)
+  (# archetypes/core)
+  (# archetypes/shadow)
+  (# archetypes/persona)
+  (# archetypes/child)
+  (# archetypes/spirit)
+  (# archetypes/trickster)
+  (# archetypes/relations)
+  (# archetypes/rebirth)
+  (# archetypes/individuation)
+  (# archetypes/mandala)
+  (# git/workflow)
+
+  (~ orbit-title () '"ORBITAL RELEASE OBSERVATORY")
+
+  (~ orbit-request ()
+    ($ "Mission: " (orbit-title)
+       ". Design and govern a change that remains explainable under pressure,"
+       " preserves evidence across disagreement, and ends in a reversible action."))
+
+  (~ orbit-architect (task)
+    (std-with-evidence
+      (-> task
+          "Design the smallest implementation that satisfies the task. Name interfaces, invariants, failure modes, and evidence. Do not invent facts.")))
+
+  (~ orbit-operator (task)
+    (std-stepwise
+      (-> task
+          "Translate the task into an operational procedure. Include observability, ownership, rollback, and the first safe test.")))
+
+  (~ orbit-security (task)
+    (std-with-evidence
+      (-> task
+          "Attack the task as a security and reliability reviewer. Find trust-boundary failures, unsafe defaults, leaks, and irreversible actions.")))
+
+  (~ orbit-user (task)
+    (-> task
+        "Read the task from the affected user's perspective. Describe the visible promise, the confusing edge cases, and the smallest useful behavior."))
+
+  (~ orbit-maintainer (task)
+    (-> task
+        "Read the task from the future maintainer's perspective. Identify hidden coupling, migration cost, ownership ambiguity, and the evidence that keeps the change legible."))
+
+  (~ orbit-tester (task)
+    (-> task
+        "Turn the task into falsifiable verification. Give focused tests, parser or type checks, integration probes, failure fixtures, and rollback evidence."))
+
+  (~ orbit-recovery (task)
+    (git-recovery-plan
+      "Choose the least irreversible recovery that restores the protected invariant."
+      task))
+
+  (~ orbit-repair (task)
+    (-> task
+        "Repair the proposal against the supplied criticism. Preserve useful constraints, remove unsupported claims, and state exactly what changed."))
+
+  (~ orbit-skeptic (task)
+    (-> task
+        "Try to falsify this account. Separate observed evidence, inference, missing evidence, and the result that would change the decision."))
+
+  (~ orbit-ready (candidate)
+    (std-binary
+      (-> candidate
+          "Is this candidate safe to execute now? Answer yes only when the invariants, tests, rollback trigger, ownership, and evidence are all explicit.")))
+
+  (~ orbit-settled (value)
+    (std-binary
+      (-> value
+          "Has this account converged without losing a required distinction? Answer exactly 0 or 1.")))
+
+  (~ orbit-simple (task)
+    (std-binary
+      (-> task
+          "Is this task small enough to solve directly without decomposition? Answer exactly 0 or 1.")))
+
+  (~ orbit-improve (value)
+    (-> value
+        "Rewrite this account into a more testable and reversible proposal. Keep every supported constraint and delete decorative certainty."))
+
+  (~ orbit-deepen (value)
+    (-> value
+        "Deepen this structure by adding the missing evidence, boundary, owner, and rollback condition without flattening its distinctions."))
+
+  (~ orbit-split-left (task)
+    (-> task
+        "Split the task into its first independently verifiable half. Preserve the dependency and the evidence needed by the other half."))
+
+  (~ orbit-split-right (task)
+    (-> task
+        "Split the task into its second independently verifiable half. State what it assumes from the first half and how that assumption is checked."))
+
+  (~ orbit-expand (value)
+    (arch-triad
+      "Synthesize three expansions while preserving which distinction came from which direction."
+      (-> value "Expand the implementation path and name its invariant.")
+      (-> value "Expand the operational path and name its observation.")
+      (-> value "Expand the failure path and name its recovery trigger.")))
+
+  (~ orbit-relate (left right)
+    (std-reconciled left right))
+
+  (~ orbit-intent (task)
+    (git-intent
+      "Reconcile intent without erasing constraints, uncertainty, or non-goals."
+      (arch-name-pattern
+        "Name the active pattern narrowly and ground it in observable evidence."
+        task)))
+
+  (~ orbit-field (task)
+    (arch-mandala-work
+      "Name the center that can hold the field without flattening its directions."
+      "Synthesize reliability, delivery, user clarity, and maintenance into a testable field."
+      orbit-ready
+      orbit-architect
+      task))
+
+  (~ orbit-shadow (task)
+    (arch-shadow-work
+      "Find the material this proposal excludes, denies, or leaves operationally unnamed."
+      orbit-architect
+      orbit-ready
+      task))
+
+  (~ orbit-persona (task)
+    (arch-persona-work
+      "Find the stable role the proposal performs and the cost of that role."
+      "user, operator, reviewer, and future maintainer"
+      orbit-architect
+      orbit-ready
+      task))
+
+  (~ orbit-child (task)
+    (arch-child-capacity
+      "Find the smallest experiment that lets the design learn without pretending to know the outcome."
+      orbit-architect
+      orbit-ready
+      orbit-ready
+      task))
+
+  (~ orbit-spirit (task)
+    (arch-spirit-orientation
+      orbit-architect
+      orbit-security
+      orbit-operator
+      orbit-ready
+      task))
+
+  (~ orbit-trickster (task)
+    (arch-trickster-lab
+      std-invert
+      "Invert the frame and expose the assumption that ordinary reasoning protects."
+      orbit-architect
+      orbit-ready
+      task))
+
+  (~ orbit-relations (task)
+    (arch-relation-work
+      orbit-operator
+      orbit-security
+      std-reconciled
+      orbit-architect
+      task))
+
+  (~ orbit-individuation (task)
+    (arch-individuate
+      "Keep the excluded evidence visible while the proposal becomes more capable."
+      orbit-architect
+      std-reconciled
+      orbit-ready
+      task))
+
+  (~ orbit-rebirth (task)
+    (arch-rebirth-work
+      "Judge whether the old frame has genuinely ended and whether a safer working form has appeared."
+      orbit-architect
+      orbit-ready
+      orbit-ready
+      task))
+
+  (~ orbit-dialectic (task)
+    (arch-dialectic-pass
+      "Reconcile implementation and operation without allowing either side to become decorative."
+      orbit-architect
+      orbit-operator
+      task))
+
+  (~ orbit-introspection (task)
+    (std-diamond
+      "Reconcile the forward claim and the backward consequence while preserving both directions."
+      (orbit-intent task)
+      (orbit-shadow task)))
+
+  (~ orbit-polarity (task)
+    (arch-polarity
+      "Find the smallest workable relation between speed and reversibility."
+      (orbit-intent task)
+      (orbit-recovery task)))
+
+  (~ orbit-argument (task)
+    (std-panel-three
+      "Converge the architecture, operations, and security readings without making them interchangeable."
+      orbit-architect
+      orbit-operator
+      orbit-security
+      task))
+
+  (~ orbit-governance (task)
+    (std-chaired-panel
+      "Frame the decision with explicit criteria, boundaries, and evidence."
+      "Select the panel account that preserves the most important invariant."
+      orbit-architect
+      orbit-operator
+      orbit-security
+      task))
+
+  (~ orbit-dual (task)
+    (std-zip
+      std-reconciled
+      orbit-architect
+      orbit-operator
+      task))
+
+  (~ orbit-map (task)
+    (std-map-three
+      std-reconciled
+      orbit-architect
+      (-> task "Read the implementation boundary.")
+      (-> task "Read the operation boundary.")
+      (-> task "Read the evidence boundary.")))
+
+  (~ orbit-flipped (left right)
+    (std-flip orbit-relate left right))
+
+  (~ orbit-repeat (task)
+    (std-twice (orbit-architect task)))
+
+  (~ orbit-exchange (task)
+    (std-exchange orbit-architect orbit-skeptic task))
+
+  (~ orbit-duel (task)
+    (std-duel
+      "Choose the exchange that survives a symmetric reversal of who speaks last."
+      orbit-architect
+      orbit-skeptic
+      task))
+
+  (~ orbit-cross-examination (task)
+    (std-cross-examine orbit-architect orbit-skeptic task))
+
+  (~ orbit-audit (task)
+    (std-audit
+      "Choose the derivation that remains closest to the supplied evidence."
+      (orbit-architect task)
+      (orbit-tester task)))
+
+  (~ orbit-composition (task)
+    (std-compose std-with-evidence orbit-architect task))
+
+  (~ orbit-verified (task)
+    (std-verified
+      "Choose the result whose verification obligation is explicit and fulfilled."
+      orbit-architect
+      orbit-tester
+      task))
+
+  (~ orbit-review (task)
+    (git-review-cycle
+      "Prefer a repair that fixes the root cause with the least new risk."
+      orbit-architect
+      orbit-skeptic
+      orbit-repair
+      (orbit-plan task)))
+
+  (~ orbit-plan (task)
+    (git-change-plan
+      "Choose a plan that preserves the strongest invariant and makes every slice independently falsifiable."
+      (-> (orbit-intent task)
+          (orbit-field task)
+          "Using the intent and field, state the ordered change plan, evidence for each stage, ownership boundary, and rollback boundary.")))
+
+  (~ orbit-route (task)
+    (std-route-three
+      orbit-simple
+      orbit-ready
+      orbit-architect
+      orbit-operator
+      orbit-security
+      task))
+
+  (~ orbit-dnc (task)
+    (std-dnc
+      task
+      orbit-simple
+      orbit-architect
+      orbit-split-left
+      orbit-split-right
+      std-reconciled))
+
+  (~ orbit-tree (task)
+    (std-tot
+      task
+      orbit-expand
+      "Choose the expansion that increases evidence while preserving the original task."
+      orbit-settled))
+
+  (~ orbit-stabilize (task)
+    (std-stabilize task orbit-improve std-agreed))
+
+  (~ orbit-ascend (task)
+    (std-ascend
+      task
+      orbit-improve
+      "Keep the candidate that is more testable, reversible, and evidence-bound."
+      orbit-ready))
+
+  (~ orbit-repair-loop (task)
+    (std-repair-until
+      orbit-architect
+      orbit-skeptic
+      orbit-repair
+      orbit-ready
+      task))
+
+  (~ orbit-anneal (task)
+    (std-anneal
+      (orbit-field task)
+      orbit-deepen
+      orbit-settled))
+
+  (~ orbit-choice (task)
+    (arch-lazy-gate
+      orbit-ready
+      orbit-architect
+      orbit-recovery
+      task))
+
+  (~ orbit-fallback (task)
+    (std-try-else
+      orbit-ready
+      (orbit-verified task)
+      (orbit-recovery task)))
+
+  (~ orbit-quorum (task)
+    (std-quorum
+      std-agreed
+      (orbit-release task)
+      (orbit-recovery task)
+      (orbit-verified task)
+      (orbit-shadow task)))
+
+  (~ orbit-series (task)
+    (git-stack-integrity
+      "Prefer a series that remains understandable, testable, and reversible at every boundary."
+      (-> (orbit-intent task)
+          (orbit-plan task)
+          (orbit-review task)
+          (orbit-verified task)
+          "Describe the series as a sequence of durable decisions. For every step, name its invariant, evidence, dependency, partial-state hazard, and rollback boundary.")))
+
+  (~ orbit-conflict (task)
+    (git-conflict-resolution
+      "Choose the resolution that preserves behavior and makes uncertainty explicit."
+      orbit-repair
+      orbit-ready
+      (orbit-polarity task)))
+
+  (~ orbit-history (task)
+    (git-history-inquiry
+      "Weigh precedent against present evidence; do not treat age as authority."
+      task))
+
+  (~ orbit-retrospective (task)
+    (git-retrospective
+      "Keep only lessons that change future decisions and are supported by observable outcomes."
+      task))
+
+  (~ orbit-tournament (task)
+    (std-tournament-four
+      "Choose the candidate with the strongest evidence, clearest rollback, and fewest unsupported assumptions."
+      (orbit-governance task)))
+
+  (~ orbit-consensus (task)
+    (std-consensus-three
+      std-reconciled
+      (orbit-field task)))
+
+  (~ orbit-release (task)
+    (git-release-gate
+      orbit-ready
+      (std-final-only
+        (-> (orbit-governance task)
+            (orbit-verified task)
+            "State the release decision, monitored risks, owner, rollback trigger, and first post-release observation."))))
+
+  (~ orbit-candidate (task)
+    (std-stepwise
+      (-> (orbit-intent task)
+          (orbit-plan task)
+          (orbit-field task)
+          (orbit-shadow task)
+          (orbit-persona task)
+          (orbit-child task)
+          (orbit-spirit task)
+          (orbit-trickster task)
+          (orbit-relations task)
+          (orbit-individuation task)
+          (orbit-rebirth task)
+          (orbit-dialectic task)
+          (orbit-argument task)
+          (orbit-governance task)
+          (orbit-dual task)
+          (orbit-map task)
+          (orbit-exchange task)
+          (orbit-duel task)
+          (orbit-cross-examination task)
+          (orbit-audit task)
+          (orbit-composition task)
+          (orbit-verified task)
+          (orbit-review task)
+          (orbit-route task)
+          (orbit-dnc task)
+          (orbit-tree task)
+          (orbit-stabilize task)
+          (orbit-ascend task)
+          (orbit-repair-loop task)
+          (orbit-anneal task)
+          (orbit-choice task)
+          (orbit-fallback task)
+          (orbit-quorum task)
+          (orbit-series task)
+          (orbit-conflict task)
+          (orbit-history task)
+          (orbit-tournament task)
+          (orbit-consensus task)
+          "Produce a release candidate that preserves the whole chain as evidence. Separate observed facts, derived judgments, unresolved tensions, implementation slices, tests, owners, and rollback conditions.")))
+
+  (~ orbit-final (task)
+    (std-final-only
+      (orbit-retrospective
+        (-> (orbit-candidate task)
+            (orbit-quorum task)
+            (orbit-release task)
+            "Close the observatory report. Give the chosen action, why it won, what remains uncertain, the next reversible step, the evidence that will be collected, and the exact condition for stopping."))))
+
+  ; `&` obtains a value and answers with it; `=` is what gives it a name. The
+  ; older `(& name body)` spelling scoped the port itself and no longer parses.
+  (= request (&)
+    (orbit-final
+      (-> (orbit-request)
+          request
+          "Treat the external request as evidence to reconcile with the built-in mission. Do not discard either source."))))
