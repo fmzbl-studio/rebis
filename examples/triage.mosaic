@@ -1,0 +1,8 @@
+(~ assess ()
+  (["Decide whether both observations support a retry fault. Return only 1 or 0."]
+      "Inspect the retry counter on job 17."
+      "Check whether job 17 produced a duplicate."))
+
+(% (assess)
+   "Draft a retry incident note."
+   "List the missing evidence.")

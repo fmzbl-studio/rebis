@@ -1,0 +1,48 @@
+name: ci
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy,rustfmt
+      - name: Format
+        run: cargo fmt --all -- --check
+      - name: Lint
+        run: cargo clippy --all-targets --all-features -- -D warnings
+      - name: Test
+        run: cargo test --all-features --locked
+      # Section 19: the printed documentation is a surface. Its relative links,
+      # anchors and documented commands are checked on every push; the guide's
+      # printed programs execute as printed in the step below.
+      - name: Documentation links, anchors and commands
+        run: cargo run --locked --bin mosaic-dev -- doc-check all
+      # Section 19: the guide prints programs a reader copies, and it is
+      # rendered to PDF, so the printed forms are executed exactly as printed
+      # (tests/guide.rs) and the PDFs are rebuilt and checked for overfull text.
+      - name: Guide examples execute as printed
+        run: cargo test --locked --test guide
+      - uses: wtfjoke/setup-tectonic@v4
+      - name: Guide PDF renders without overfull text
+        # mosaic-dev stages the \VerbatimInput files (triage.mosaic, echo.rs)
+        # from examples/, then renders both PDFs and fails on overfull boxes.
+        run: |
+          cargo run --locked --bin mosaic-dev -- build-docs
+          cargo run --locked --bin mosaic-dev -- pdf-check
+      # The embedded reference travels with the crate; this digest audit keeps
+      # src/reference_docs a pinned snapshot of the reference documentation.
+      - name: Embedded reference digests
+        run: cargo run --locked --bin mosaic-dev -- digests
+      - name: Documentation
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: cargo doc --no-deps --all-features

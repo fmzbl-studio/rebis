@@ -1,0 +1,211 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=26mm,headheight=15pt]{geometry}
+\usepackage{fontspec,booktabs,longtable,xcolor,fancyhdr,fvextra}
+\usepackage[unicode,bookmarksnumbered]{hyperref}
+\definecolor{accent}{HTML}{155955}
+\hypersetup{colorlinks=true,linkcolor=accent,urlcolor=accent,pdftitle={Mosaic 0.1.0 — Language specification},pdfauthor={Mosaic contributors}}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small\sffamily\color{accent}MOSAIC\quad /\quad LANGUAGE SPECIFICATION}
+\fancyhead[R]{\small\sffamily 0.1.0}
+\fancyfoot[R]{\sffamily\thepage}
+\setlength{\parindent}{0pt}\setlength{\parskip}{5pt}
+\setlength{\emergencystretch}{4em}
+\setcounter{tocdepth}{2}
+\newcommand{\tightlist}{\setlength{\itemsep}{1pt}\setlength{\parskip}{1pt}}
+\DefineVerbatimEnvironment{verbatim}{Verbatim}{fontsize=\small,breaklines=true,breakanywhere=true}
+\begin{document}
+\thispagestyle{empty}
+\vspace*{22mm}
+{\sffamily\color{accent}\small LANGUAGE DEFINITION\quad /\quad VERSION 0.1.0\par}
+\vspace{6mm}
+{\fontsize{43}{50}\selectfont Mosaic\par}
+{\LARGE Language specification\par}
+\vspace{8mm}\textcolor{accent}{\rule{\linewidth}{1.4pt}}
+\vspace{7mm}
+
+This document specifies how Mosaic reads a program, evaluates forms, selects
+context, invokes a host and records observable results. It covers the core
+language and its host interface. The standard library, provider configuration
+and application interfaces have independent contracts.
+
+\vfill
+{\sffamily\color{accent}REFERENCE IMPLEMENTATION}\par
+\href{https://github.com/fmzbl/mosaic}{fmzbl/mosaic}\quad
+Rust crate \texttt{mosaic-lang}\quad /\quad executable \texttt{mosaic}
+
+\clearpage
+{\small\tableofcontents}
+\clearpage
+\section{Conformance and execution}
+\subsection{Scope}
+A processor comprises a reader and an evaluator. A host supplies the
+environment in which evaluation takes place. A conforming reader must
+distinguish syntax from prompt data and preserve the order of executable
+forms. A conforming evaluator must implement the scope, ordering, result
+and diagnostic rules given below. The grammar and evaluation rules govern
+the language. Examples illustrate particular host responses.
+
+A host profile should identify the input source, module resolver, available
+model routes, context store, resource limits and optional learning support.
+Applications may restrict these capabilities. A portable program cannot rely
+on a particular provider, file layout or cache lifetime.
+
+\subsection{Observable behavior}
+For a program $P$, initial state $S$ and host $H$, write
+\[
+   (P,S) \mathrel{\longrightarrow_H} (R,D,E).
+\]
+Here $R$ is the resulting record, $D$ the diagnostics and $E$ the observed
+execution events. This notation describes a completed evaluation. A host
+may stop a run before completion. A record may contain several answers.
+A displayed last answer alone cannot establish equivalence of two runs.
+
+For reproducible comparison, fix the incoming record and host decisions,
+including refusals and module contents. Compare requests within their
+execution scopes and compare merged answers in the order defined for the
+form. Concurrent branches may finish in different orders. Timing, fonts,
+source highlighting and provider prices lie outside this comparison.
+
+\subsection{Reader and evaluator boundary}
+\begin{enumerate}
+\item Read the complete source, accounting for quoted text, comments,
+delimiters and the current syntactic plane. Report malformed input before
+attempting to run that input.
+\item Resolve a form in its enclosing lexical environment. Enter the
+form's scope with its incoming record and applicable route.
+\item Evaluate operands according to the form. Composition, quotation and
+branch selection each determine which operands execute.
+\item Propagate the resulting record or follow the form's recovery rule.
+Restore enclosing bindings when control leaves the scope.
+\end{enumerate}
+\clearpage
+\section{Host contract}
+\subsection{Calls and authority}
+The minimal Rust interface is \texttt{ModelHost::fire}. It receives a prompt
+and returns an optional answer. A declined request and an answer containing
+an empty string are distinct host results. A model selector identifies a
+route. The host decides which routes are available and how credentials are
+obtained. An import likewise depends on the module resolver.
+
+A host evaluating generated code should apply the same capability checks
+as for submitted source. Reserving a call before dispatch prevents two
+parallel branches from spending the same remaining allowance. Cancellation
+cannot retract a request already accepted by a provider.
+
+\subsection{Accounting}
+A logical prompt, a dispatch attempt and a billed request describe different
+events. A host publishing counters should state which event it counts,
+whether retries are included and which scopes contribute. For a provider
+reporting inclusive input $I$, cached input $C$ and output $O$, with
+$0\le C\le I$, the uncached input is $I-C$ and the total is $I+O$.
+Cache writes may have their own tariff. Missing usage leaves the price
+undetermined. Replaying a recorded execution for inspection requires no
+provider dispatch.
+
+\subsection{Conformance examples}
+Use a fixture that returns the prompt unchanged and logs each invocation.
+Start each case with an empty record and no learned answers.
+\begin{verbatim}
+|(+ 19 23)|
+($ "a" "b")
+(-> "First" "Second")
+(/ local "Ping")
+\end{verbatim}
+The first case computes 42 locally. The second submits one composed
+prompt. The third executes two stages in order. The fourth submits one
+request under the route \texttt{local}. A reader must reject an unmatched
+opening parenthesis. A harness should check both the result and the
+invocation log, since equal results can arise from different requests.
+
+\clearpage
+\input{language.tex}
+\subsection{Operand evaluation in composition}
+A text composition interpolates the text of its operands before requesting
+an answer. Referencing a prompt through a macro during interpolation does
+not dispatch that prompt. A text composition therefore submits one request
+for the assembled prompt. List concatenation is local. To transform values
+before composition, execute the transformations in preceding stages and
+pass their results to the composition.
+
+\clearpage
+\section{Typed terms and effects}
+\subsection{Pure fragment}
+The form \verb|(__ T t)| checks a closed term $t$ against $T$ and evaluates
+it locally. The form \verb|(__ T a b certificate)| checks an equality at $T$
+and returns \verb|(__ 1 (.))| on success. The interpreter checks expanded
+terms as well as the submitted syntax. Type aliases expand before comparison.
+Within this fragment a quoted string denotes literal text.
+
+Write $\Gamma\vdash t:A$ for a term $t$ of type $A$ under environment
+$\Gamma$. A variable requires a corresponding binding. Abstraction adds
+one binding for its body. Application requires a matching domain.
+\[
+\frac{\Gamma,x:A\vdash t:B}{\Gamma\vdash \lambda x.t:A\to B}
+\qquad
+\frac{\Gamma\vdash f:A\to B\quad\Gamma\vdash a:A}
+     {\Gamma\vdash f\,a:B}
+\]
+\begin{tabular}{@{}p{.39\linewidth}p{.56\linewidth}@{}}
+\toprule
+Surface form & Checking rule \\
+\midrule
+\verb|(.)| & The unique unit value has type 1. \\
+\verb|([Tag] a b)| & Check fields in declaration order against the tagged product. \\
+\verb|(.< i p)| & Select field $i$ of product $p$ using a zero-based index. \\
+\verb|(* Tag a)|, \verb|(.>> w)| & Introduce or eliminate a tagged wrapper. \\
+\verb|(.: x A t)| & Abstract over $x$ of type $A$. \\
+\verb|(.:: f a)| & Apply $f$ to an argument of its domain type. \\
+\verb|(.> S Tag a)| & Check the payload against the selected variant of $S$. \\
+\verb|(.. s ([Tag] x t) ...)| & Cover every variant and check each branch at the common result type. \\
+\verb|(.0 A t)| & Given $t$ of type 0, eliminate to type $A$. \\
+\bottomrule
+\end{tabular}
+
+The pure equations include product, coproduct and function introduction
+and elimination rules. Applying a function substitutes its argument while
+avoiding capture. Projecting a constructed tuple selects the corresponding
+field. Case analysis on a known injection substitutes its payload into the
+matching branch. These equations apply within the pure fragment. Reordering
+effectful prompts may change the record and the requests observed by the host.
+
+\clearpage
+\subsection{Static call bounds}
+Let $c(e)$ be a structural lower bound on the model calls required for a
+successful execution of $e$ in the effectful fragment. For forms whose
+operands have known bounds, the following rules apply.
+\begin{center}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Expression & Bound \\
+\midrule
+Identity & $0$ \\
+Executable string & $1$ \\
+Sequential stages $a,b$ & $c(a)+c(b)$ \\
+Square with mediator $m$ & $c(m)+\sum_i c(b_i)$ \\
+Binary gate with condition $q$ & $c(q)+\min(c(y),c(n))$ \\
+Text composition & $1$ \\
+Pure checked term & $0$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+For example, a gate with a one-call condition and branches of two and
+five calls has a lower bound of three. Choosing the second branch requires
+six calls in this example. Concurrent execution changes elapsed time while
+preserving the sum over branches. Generated source, recovery and host
+retries can introduce work beyond a structural estimate. A host enforcing
+a maximum must track actual dispatches separately.
+
+\subsection{Verification}
+A conformance run should exercise the reader, deterministic evaluation,
+the pure checker, sequential and concurrent execution, and a host that
+declines requests. Record the crate version and feature selection alongside
+the result. From the repository root the reference suite runs with
+\begin{verbatim}
+cargo test --locked --offline --all-features
+\end{verbatim}
+For the complete certificate vocabulary, type aliases and effectful macro
+contracts, see the
+\href{https://github.com/fmzbl/mosaic/blob/main/src/reference_docs/docs/CATEGORY.md}{categorical reference}.
+For module contracts, see the
+\href{https://github.com/fmzbl/mosaic/blob/main/src/reference_docs/docs/STD_API.md}{standard library reference}.
+\end{document}

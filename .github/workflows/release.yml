@@ -1,0 +1,159 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (vX.Y.Z)"
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-gnu
+            os: ubuntu-latest
+          - target: aarch64-unknown-linux-gnu
+            os: ubuntu-24.04-arm
+          - target: x86_64-apple-darwin
+            os: macos-15-intel
+          - target: aarch64-apple-darwin
+            os: macos-15
+          - target: x86_64-pc-windows-msvc
+            os: windows-latest
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - name: Test
+        if: matrix.target == 'x86_64-unknown-linux-gnu'
+        run: cargo test --locked
+      - name: Build release asset and checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(tr -d '\r\n' < VERSION)
+          cargo build --locked --release --bin mosaic --target "${{ matrix.target }}"
+          ext=""
+          case "${{ matrix.target }}" in *windows*) ext=".exe" ;; esac
+          asset="mosaic-${version}-${{ matrix.target }}${ext}"
+          mkdir -p dist
+          cp "target/${{ matrix.target }}/release/mosaic${ext}" "dist/${asset}"
+          if command -v sha256sum >/dev/null 2>&1; then
+            (cd dist && sha256sum "${asset}" > "${asset}.sha256")
+          else
+            (cd dist && shasum -a 256 "${asset}" > "${asset}.sha256")
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mosaic-${{ matrix.target }}
+          path: dist/*
+
+  crate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Package crate and checksum
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(tr -d '\r\n' < VERSION)
+          cargo package --locked
+          mkdir -p dist
+          cp "target/package/mosaic-lang-${version}.crate" dist/
+          if command -v sha256sum >/dev/null 2>&1; then
+            (cd dist && sha256sum "mosaic-lang-${version}.crate" > "mosaic-lang-${version}.crate.sha256")
+          else
+            (cd dist && shasum -a 256 "mosaic-lang-${version}.crate" > "mosaic-lang-${version}.crate.sha256")
+          fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mosaic-crate
+          path: dist/*
+
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: wtfjoke/setup-tectonic@v4
+      - name: Install pandoc
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends pandoc
+      - name: Build PDF documentation and checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo run --locked --bin mosaic-dev -- build-docs
+          version=$(tr -d '\r\n' < VERSION)
+          mkdir -p dist
+          for pdf in docs/guide.pdf docs/mosaic.pdf; do
+            name="mosaic-${version}-$(basename "$pdf")"
+            cp "$pdf" "dist/${name}"
+            if command -v sha256sum >/dev/null 2>&1; then
+              (cd dist && sha256sum "${name}" > "${name}.sha256")
+            else
+              (cd dist && shasum -a 256 "${name}" > "${name}.sha256")
+            fi
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mosaic-docs
+          path: dist/*
+
+  release:
+    needs: [build, crate, docs]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+      - name: Publish GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag || github.ref_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(tr -d '\r\n' < VERSION)
+          expected="v${version}"
+          if [ "$TAG" != "$expected" ]; then
+            echo "tag $TAG does not match VERSION $expected" >&2
+            exit 1
+          fi
+          files=$(find artifacts -type f | sort)
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" $files --clobber
+          else
+            gh release create "$TAG" $files --title "Mosaic $TAG" --generate-notes
+          fi
+
+  publish-crate:
+    needs: [release]
+    runs-on: ubuntu-latest
+    env:
+      CARGO_REGISTRY_TOKEN: ${{ secrets.CARGO_REGISTRY_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Publish crate to crates.io when a token is configured
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ -z "${CARGO_REGISTRY_TOKEN:-}" ]; then
+            echo "CARGO_REGISTRY_TOKEN is not configured; skipping crates.io publish (release tarball is attached)"
+            exit 0
+          fi
+          cargo publish --locked --token "$CARGO_REGISTRY_TOKEN"

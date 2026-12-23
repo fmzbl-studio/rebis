@@ -1,0 +1,61 @@
+{
+  "files": {
+    "README.md": {
+      "sha256": "dc2561b91b2d3244d9446fa2aa44c4288dfc293fdcf83dc152074d8a0317b7b7",
+      "source": "LANGUAGE.md"
+    },
+    "docs/AGENT_GUIDE.md": {
+      "sha256": "e80696cc654fb0ac70cd6f0019416de26425105a5b8a16b1b741b018c4141461",
+      "source": "docs/AGENT_GUIDE.md"
+    },
+    "docs/ALGEBRA.md": {
+      "sha256": "08f73a6c41d136e90c9572cc0f5cff432805c816c3a9f8437e624846f0ab9340",
+      "source": "docs/ALGEBRA.md"
+    },
+    "docs/CATEGORY.md": {
+      "sha256": "8c440c9ad25b97bc6dcfe43742db05a72e18144cacc922fe9ae3a7ea0a0be28e",
+      "source": "docs/CATEGORY.md"
+    },
+    "docs/GUIDE.md": {
+      "sha256": "1250169c2d93eac9de746e90cfeeb44f29947d978ccd70bdc505ddddfc9067e6",
+      "source": "docs/GUIDE.md"
+    },
+    "docs/HOSTS.md": {
+      "sha256": "42c4f0ffd65cf371b1a3cbc157e878ce5341de6cdefde590453fb5d6f6440d29",
+      "source": "docs/HOSTS.md"
+    },
+    "docs/REFERENCE.md": {
+      "sha256": "6b02f894754f4f36dec7bdbde4e9dcc4c4c18ddba975117832570a451b74c3c6",
+      "source": "docs/REFERENCE.md"
+    },
+    "docs/SPEC.md": {
+      "sha256": "e87effdbf692eefbce4a34ad4de09145f9ea4dee0c323ebd743b18e345ef64a3",
+      "source": "docs/SPEC.md"
+    },
+    "docs/STD.md": {
+      "sha256": "7f050c1ce120a739fce71a55169c924a258247754215952fb2c46cd46c567a4c",
+      "source": "docs/STD.md"
+    },
+    "docs/STD_API.md": {
+      "sha256": "a1ad5e302c32ded3e263dfccdcd051823a5b71f4874e986e3994a2328632b0fe",
+      "source": "docs/STD_API.md"
+    },
+    "docs/STD_CONTEXT.md": {
+      "sha256": "39f45b4123172c24e04618f4aa98dadac113eb6d781cbba9129ac8860bc0634d",
+      "source": "docs/STD_CONTEXT.md"
+    },
+    "docs/SYMBOLIC_MEMORY.md": {
+      "sha256": "4cd59dec0079f5cb0f82dd80b62224ed9258ae9a4accc80d2ab6fcb483ea94d8",
+      "source": "docs/SYMBOLIC_MEMORY.md"
+    },
+    "paper/category-paper.md": {
+      "sha256": "cc8033fca4a601bb540e04c43c1441fb7d5726376e0ab28ebf9cfaf3cdfa8de4",
+      "source": "paper/category-paper.md"
+    },
+    "paper/systems-paper.md": {
+      "sha256": "724668f917269f4e127204581c346bfefce9e8f70a039e2e0e2d00c790ba0bf1",
+      "source": "paper/systems-paper.md"
+    }
+  },
+  "repository": "https://github.com/fmzbl/mosaic-docs"
+}
